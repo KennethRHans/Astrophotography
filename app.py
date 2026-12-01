@@ -12,6 +12,7 @@ from macos_window import install_reopen_handler
 from annotations import LabelsPanel,paint_annotations
 from identify_dialog import IdentifyDialog
 from privacy_viewer import show_privacy
+from reference_view import ReferencePanel,reference_context
 
 from preview import ImagePreview
 from project_store import EditHistory,validate_state,save_project,load_project
@@ -88,6 +89,7 @@ class Window(W.QMainWindow):
         self.solution_header=None
         self.background_fit=None
         self.opening_stretch=None
+        self.reference_panel=None;self.reference_dock=None
         self.annotations=[];self.labels_visible=True
         self.source_paths=[]
         self.preview_renderer=PreviewRenderer();self.preview_worker=None;self._preview_generation=0;self._preview_pending=False;self._close_after_preview=False;self._files_json=None
@@ -313,6 +315,7 @@ class Window(W.QMainWindow):
         for action in (self.new_project_action,self.open_project_action,self.save_project_action,self.undo_action,self.redo_action):toolbar.addAction(action)
         spacer=W.QWidget();spacer.setSizePolicy(W.QSizePolicy.Expanding,W.QSizePolicy.Preferred);toolbar.addWidget(spacer)
         self.labels_action=QtGui.QAction('Labels && Objects…',self);self.labels_action.setToolTip('Open an image to add labels');toolbar.addAction(self.labels_action)
+        self.reference_action=QtGui.QAction('Object Reference…',self);self.reference_action.setToolTip('Compare with a survey or local reference without changing your image');toolbar.addAction(self.reference_action);self.reference_action.triggered.connect(self.toggle_reference)
         self.labels_panel=LabelsPanel();self.labels_dock=W.QDockWidget('Labels && Objects',self);self.labels_dock.setWidget(self.labels_panel);self.addDockWidget(QtCore.Qt.RightDockWidgetArea,self.labels_dock);self.labels_dock.hide()
         self.labels_action.triggered.connect(lambda:self.labels_dock.setVisible(not self.labels_dock.isVisible()))
         self.labels_panel.identify.connect(self.identify_objects)
@@ -365,7 +368,31 @@ class Window(W.QMainWindow):
         self.theme_name=apply_theme(W.QApplication.instance(),name)
         self.settings_store.setValue('appearance/theme',self.theme_name);self.settings_store.sync()
         self.theme_actions[self.theme_name].setChecked(True);self.update_planner_banner()
+        if self.reference_panel is not None:self.reference_panel.set_theme(dict(THEMES[self.theme_name],light=self.theme_name=='Light'))
         if hasattr(self,'_clipping_warning'):self.clip_summary.setStyleSheet('color: '+THEMES[self.theme_name]['warning' if self._clipping_warning else 'fg']+';')
+
+    def toggle_reference(self):
+        if self.reference_panel is None:
+            self.reference_panel=ReferencePanel(self)
+            self.reference_panel.contextRequested.connect(self.refresh_reference_context)
+            self.reference_dock=W.QDockWidget('Object Reference',self);self.reference_dock.setWidget(self.reference_panel)
+            self.addDockWidget(QtCore.Qt.RightDockWidgetArea,self.reference_dock)
+            self.tabifyDockWidget(self.labels_dock,self.reference_dock)
+            self.reference_dock.visibilityChanged.connect(lambda visible:self.reference_panel.cancel() if not visible and self.reference_panel is not None else None)
+            self.reference_panel.set_theme(dict(THEMES[self.theme_name],light=self.theme_name=='Light'))
+            self.refresh_reference_context()
+        elif self.reference_dock.isVisible() and not self.reference_panel.visibleRegion().isEmpty():
+            self.reference_dock.hide();return
+        self.reference_dock.show();self.reference_dock.raise_()
+        self.resizeDocks([self.reference_dock],[440],QtCore.Qt.Horizontal)
+
+    def refresh_reference_context(self):
+        if self.reference_panel is None:return
+        # Use the original field consistently with the independent reference.
+        # Crops and slider edits never cause new reference requests.
+        image=getattr(self,'original_linear',None)
+        self.reference_panel.set_context(reference_context(getattr(self,'original_header',None),
+            image.shape if image is not None else None,self.solution_header))
 
     def show_about(self):
         box=W.QMessageBox(self);box.setWindowTitle('About Easy Astro Studio');box.setTextFormat(QtCore.Qt.RichText)
@@ -374,6 +401,7 @@ class Window(W.QMainWindow):
             '<p>Align and stack FITS exposures, adjust and crop images, identify and label catalog objects, and export FITS, TIFF, PNG or JPEG.</p>'
             '<p>Catalog data: OpenNGC (Mattia Verga and contributors) and HYG v4.1 (David Nash / Astronomy Nexus and contributors), CC BY-SA 4.0. Full attribution and license are bundled in assets/catalogs.</p>'
             '<p>Gaia matching uses ESA Gaia DR3 and DPAC data. Candidate matches require an existing sky solution.</p>'
+            '<p>Object Reference uses Aladin Lite 3.8.2 (CDS), LGPL v3; source and notices are bundled in assets/reference. Survey credits: DSS / STScI / NASA / CDS.</p>'
             '<p>Privacy contact: starsandfits@gmail.com</p>')
         box.setStandardButtons(W.QMessageBox.Ok);privacy=box.addButton('Privacy Policy',W.QMessageBox.ActionRole);privacy.clicked.connect(lambda:show_privacy(box))
         try:box.exec()
@@ -507,6 +535,7 @@ class Window(W.QMainWindow):
         old=self.baseline.blockSignals(True);self.baseline.setChecked(False);self.baseline.blockSignals(old)
         self.original_linear, self.original_header = linear, header.copy()
         self.linear, self.header = linear, header
+        self.refresh_reference_context()
         self.reset_crop_controls()
         self.background = self.make_background(linear)
         self.curve.set_values(NEUTRAL_CURVE)
@@ -910,6 +939,10 @@ class Window(W.QMainWindow):
         self.rejection.setEnabled(not busy);self.quality_stack.setEnabled(not busy and self.rejection.currentIndex()==0);self.normalize_stack.setEnabled(not busy and self.rejection.currentIndex()==0)
         self.review.setEnabled(not busy and self.files.count()>0)
         self.run.setEnabled(not busy and self.files.count()>=2);self.next_stack.setEnabled(not busy and self.files.count()>=2)
+        self.reference_action.setEnabled(not busy)
+        if self.reference_panel is not None:
+            self.reference_panel.setEnabled(not busy)
+            if busy:self.reference_panel.cancel()
         self.reference_label.setText('Reference: '+Path(self.files.item(0).text()).name if self.files.count() else 'Reference: first exposure in the list')
         ready=self.linear is not None and self._history_ready
         self.opening_mode.setEnabled(ready and not busy and not self.header.get('EASRASTR',False))
@@ -987,6 +1020,7 @@ class Window(W.QMainWindow):
         self._preview_generation+=1;self._preview_pending=False
         self.solution_header=None
         self.opening_stretch=None
+        if self.reference_panel is not None:self.reference_panel.set_context(reference_context())
         old=self.opening_mode.blockSignals(True);self.opening_mode.setCurrentIndex(1);self.opening_mode.blockSignals(old)
         self.background_fit=None
         self.annotations=[];self.labels_visible=True;self.refresh_labels();self.labels_dock.hide();self.preview.annotation_placing=False
@@ -1130,7 +1164,8 @@ class Window(W.QMainWindow):
         self.update_actions()
         callback=self._after_io;self._after_io=None
         if callback:QtCore.QTimer.singleShot(0,callback)
-        elif self.linear is not None:self.schedule_preview()
+        elif self.linear is not None:
+            self.refresh_reference_context();self.schedule_preview()
     def closeEvent(self, event):
         if self.project_worker is not None:
             self.log.appendPlainText('Project save/load is in progress. Close again after it finishes.');event.ignore();return
@@ -1145,7 +1180,9 @@ class Window(W.QMainWindow):
         self.timer.stop();self._preview_pending=False
         if self.preview_worker is not None:
             self._close_after_preview=True;self.setEnabled(False);event.ignore();return
-        self._close_after_preview=False;self.setEnabled(True);event.accept()
+        self._close_after_preview=False;self.setEnabled(True)
+        if self.reference_panel is not None:self.reference_panel.shutdown();self.reference_panel=None
+        event.accept()
 
 if __name__ == '__main__':
     from windows_identity import configure_taskbar_identity,has_package_identity
@@ -1311,6 +1348,8 @@ if __name__ == '__main__':
         while (window.preview_worker is not None or window.timer.isActive()) and time.monotonic()<deadline:
             app.processEvents();time.sleep(.01)
         assert window.preview_worker is None,'Preview worker timed out'
+        from reference_smoke import smoke_reference
+        smoke_reference(window,app)
         window.new_project()
         app.processEvents()
         assert window.linear is None and window.files.count()==0

@@ -5,6 +5,8 @@ from prepare_msix import collect_licenses
 
 
 def prepare(root):
+    from prepare_macos_reference import prepare_macos_reference
+    prepare_macos_reference()
     target=root/'work/macos-release-assets';target.mkdir(parents=True,exist_ok=True)
     notices=target/'ThirdPartyNotices'
     if notices.exists():

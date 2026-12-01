@@ -10,3 +10,5 @@ pyopencl>=2025.2,<2027; sys_platform != "darwin"
 sep>=1.4,<2
 pyobjc-framework-Cocoa>=11,<13; sys_platform == "darwin"
 certifi>=2025.1
+
+pyobjc-framework-WebKit>=11,<13; sys_platform == "darwin"

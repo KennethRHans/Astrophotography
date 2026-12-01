@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -57,6 +57,8 @@ jobs:
           PY
       - name: Compile and test the Metal bridge
         run: python scripts/build_metal.py
+      - name: Prepare pinned local reference resources and matching source
+        run: python scripts/prepare_macos_reference.py
       - name: Run application regression suite with OpenBLAS
         env:
           QT_QPA_PLATFORM: offscreen
@@ -78,9 +80,9 @@ jobs:
           from PyInstaller.utils.hooks import collect_submodules
           a=Analysis([str(Path('app.py').resolve())],pathex=[str(Path('.').resolve())],binaries=[],datas=[],
               hiddenimports=['sep',*collect_submodules('skimage.transform')],
-              excludes=['tkinter','_tkinter','Tkinter','PIL.ImageTk','pyopencl','pytest'])
+              excludes=['tkinter','_tkinter','Tkinter','PIL.ImageTk','pyopencl','pytest','PySide6.QtWebEngineCore','PySide6.QtWebEngineWidgets','PySide6.QtWebEngineQuick'])
           entries=[dict(destination=str(item[0]),source=str(item[1])) for item in a.binaries]
-          forbidden=[p for p in (e['destination'] for e in entries) if any(x in p.lower() for x in ('libtk8','libtcl8','_tkinter','tk.framework','tcl.framework'))]
+          forbidden=[p for p in (e['destination'] for e in entries) if any(x in p.lower() for x in ('libtk8','libtcl8','_tkinter','tk.framework','tcl.framework','qtwebengine'))]
           assert not forbidden,forbidden
           Path('work/review-collected-binaries.json').write_text(__import__('json').dumps(entries,indent=2))
           """.replace('\n          ','\n').lstrip())

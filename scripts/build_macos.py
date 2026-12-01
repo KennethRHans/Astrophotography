@@ -32,6 +32,9 @@ def main():
         '--exclude-module', 'pyopencl', '--exclude-module', 'pytest',
         '--exclude-module', 'tkinter', '--exclude-module', '_tkinter',
         '--exclude-module', 'Tkinter', '--exclude-module', 'PIL.ImageTk',
+        '--exclude-module', 'PySide6.QtWebEngineCore',
+        '--exclude-module', 'PySide6.QtWebEngineWidgets',
+        '--exclude-module', 'PySide6.QtWebEngineQuick',
         'app.py',
     ], check=True)
     # Gate future release bundles against the exact names cited in App Review.
