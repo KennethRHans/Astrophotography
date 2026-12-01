@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/macos-sandbox-download.yml'
       - 'reference_smoke.py'
+      - 'app.py'
+      - 'community_links.py'
       - 'scripts/build_macos.py'
   workflow_dispatch:
 permissions:
@@ -34,7 +36,13 @@ jobs:
               output.write('APP_VERSION='+APPLE_VERSION+'\n')
           PY
       - name: Install audited Apple Silicon dependencies
-        run: python scripts/install_macos_dependencies.py 'pyinstaller>=6.16,<7'
+        run: python scripts/install_macos_dependencies.py pytest pytest-timeout 'pyinstaller>=6.16,<7'
+      - name: Verify feedback and Apple distribution controls
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m pytest -q tests/test_feedback.py tests/test_app_store_packaging.py --timeout=90 --timeout-method=thread
+          python -m pip uninstall -y pytest pytest-timeout
       - name: Build and audit the sandbox app
         run: |
           set -o pipefail

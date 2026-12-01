@@ -327,14 +327,8 @@ class Window(W.QMainWindow):
         self.community_panel = W.QFrame(); self.community_panel.setObjectName('communityPanel')
         community_layout = W.QVBoxLayout(self.community_panel); community_layout.setContentsMargins(10,8,10,8); community_layout.setSpacing(8)
         buttons = W.QHBoxLayout(); buttons.addStretch()
-        self.coffee_button = W.QPushButton('Buy the Developer a Coffee')
         self.feedback_button = W.QPushButton('Report a Bug / Suggest a Fix')
-        for button in (self.coffee_button,self.feedback_button):
-            button.setMinimumHeight(32);buttons.addWidget(button)
-        from macos_distribution import app_store_build
-        self.coffee_button.setVisible(not app_store_build())
-        self.coffee_button.setToolTip('Open the developer’s Cash App page in your browser')
-        self.coffee_button.clicked.connect(lambda: self.open_community_link(community_links.COFFEE_URL))
+        self.feedback_button.setMinimumHeight(32);buttons.addWidget(self.feedback_button)
         self.feedback_button.setToolTip('Send a bug report or suggestion to the developer')
         self.feedback_button.clicked.connect(self.show_feedback)
         buttons.addStretch(); community_layout.addLayout(buttons)
@@ -1217,7 +1211,9 @@ if __name__ == '__main__':
         from astropy.io import fits
         from network_tls import https_context
         assert https_context().cert_store_stats()['x509_ca'] > 0, 'Bundled HTTPS roots missing'
-        assert window.coffee_button.isEnabled() and window.feedback_button.isEnabled()
+        assert window.feedback_button.isEnabled()
+        assert not hasattr(window,'coffee_button') and not hasattr(community_links,'COFFEE_URL')
+        assert not any('coffee' in button.text().lower() for button in window.findChildren(W.QPushButton))
         assert 'https://planner.astrivanta.com' in window.planner_banner.text()
         feedback=FeedbackDialog(window);assert feedback.send.isEnabled();feedback.close()
         assert VERSION in window.windowTitle() and window.about_action.text()=='About'

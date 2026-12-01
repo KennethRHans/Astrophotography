@@ -59,11 +59,14 @@ def test_store_marker_requires_frozen_bundle(tmp_path,monkeypatch):
     assert not macos_distribution.app_store_build()
 
 
-def test_store_build_omits_external_tipping_control(tmp_path,monkeypatch):
+@pytest.mark.parametrize('store',[False,True])
+def test_apple_builds_omit_external_tipping_control(tmp_path,monkeypatch,store):
     from test_session_updates import app_and_window,settle
-    monkeypatch.setattr(macos_distribution,'app_store_build',lambda:True)
+    monkeypatch.setattr(macos_distribution,'app_store_build',lambda:store)
     app,window=app_and_window(tmp_path)
-    assert window.coffee_button.isHidden()
+    assert not hasattr(window,'coffee_button')
+    import community_links
+    assert not hasattr(community_links,'COFFEE_URL')
     assert not window.feedback_button.isHidden()
     window.close();settle(app,window)
 

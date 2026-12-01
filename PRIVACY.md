@@ -121,7 +121,8 @@ for its handling of information.
 The planning link opens **https://planner.astrivanta.com** in your browser. That
 website is a separate service; this policy describes the desktop application.
 
-**Buy the Developer a Coffee** opens Cash App in your browser. If you choose to
+In the Windows version, **Buy the Developer a Coffee** opens Cash App in your browser.
+The macOS version does not include this donation control. If you choose to
 make a donation, Cash App handles the transaction under its own policies.
 Astrivanta may receive the donor identity, amount or note that Cash App makes
 available to a payment recipient. The desktop app does not collect payment-card
