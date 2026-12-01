@@ -64,3 +64,36 @@ present, source GUI/offline reference checks, and PyInstaller Analysis without
 creating an executable/app/archive. Final signed App Sandbox validation and
 default WebGL behavior on Ken's Apple Silicon Mac remain required. Windows test
 results are provenance, not Mac validation. Packaging and release remain on hold.
+
+
+## Mac validation completed December 1, 2026
+
+Tested runtime commit: f07166f5570a8bd1182285b2c7aad083de4ebd1c.
+[Diagnostic run](https://github.com/KennethRHans/Astrophotography/actions/runs/46712162310)
+completed successfully on macOS 26 arm64, Python 3.12.
+
+- Python suite: **188 passed, 14 skipped**. Platform/OpenCL cases remain skipped;
+  the existing and adaptive Metal comparisons executed successfully.
+- Source GUI smoke: passed, including Metal, Dock restore, ordinary image/project
+  operations, independent reference state, offline saved-reference loading and a
+  local photo through the native chooser integration.
+- Default WebKit graphics: real public M77 loaded a color reference from MAST,
+  17 color tiles, nonblank variance 596.64, center RA 40.6696 / Dec -0.0133.
+  No unsafe browser or software-renderer flags were used.
+- Original rejected dependency set: 392 native files / 192 reported-name
+  references. Selected OpenBLAS wheels: 130 native files / zero.
+- Final PyInstaller **Analysis-only** collection: 392 native files /
+  **zero references to the API names in Apple's report**. Tk and Qt WebEngine
+  were absent. No EXE, app bundle, installer, provisioning or Store upload was
+  created.
+
+The source port also handles NaN/Inf coverage while computing the opening
+statistics and rendering: invalid coverage stays black and the original array
+is unchanged. This is an additional robustness change for Windows maintainers
+to consider alongside the shared handoff.
+
+Still unverified: a frozen/signed App Sandbox build on Ken's Mac, real private
+captures, Retina/layout interaction, forced mirror failures/NASA fallback on
+macOS, and a full offline app restart. These remain release acceptance work;
+the source and runner results do not establish App Store approval or completion
+of the handoff's entire packaged-Mac checklist.
