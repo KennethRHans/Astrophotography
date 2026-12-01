@@ -17,7 +17,10 @@ def validate_opening_stretch(value):
 
 def opening_statistics(image):
     from review_stretch import review_statistics
-    values=review_statistics(image,target=.20)
+    # Missing/invalid coverage does not define the bright end. Keep every
+    # finite original value and never modify the caller's source array.
+    data=image if np.isfinite(image).all() else np.nan_to_num(image,copy=True,nan=0.,posinf=0.,neginf=0.)
+    values=review_statistics(data,target=.20)
     if values is None:return None
     black,white,midtones=values
     return validate_opening_stretch([float(black),float(white),float(np.clip(midtones,1e-7,1-1e-7))])
