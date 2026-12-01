@@ -3,6 +3,8 @@
 This is the App Review fixes / Windows 1.7.1 feature test, with Apple version 1.60.
 It is a direct-download development app, ad hoc signed with App Sandbox enabled.
 It is not notarized or signed with a Developer ID distribution certificate.
+The current candidate requires Apple Silicon and macOS 26.0 or later; the
+selected Qt Python bindings have that actual native deployment target.
 
 ## Open it
 

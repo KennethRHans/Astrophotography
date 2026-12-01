@@ -97,3 +97,34 @@ captures, Retina/layout interaction, forced mirror failures/NASA fallback on
 macOS, and a full offline app restart. These remain release acceptance work;
 the source and runner results do not establish App Store approval or completion
 of the handoff's entire packaged-Mac checklist.
+
+
+## Authorized sandbox download — December 1, 2026
+
+Ken requested the sandbox download after the source validation. The development
+bundle was built at a73370ea5aaea43834630cf702e0f052dae78e29 and passed its
+frozen App Sandbox smoke test, including denial of an unselected external file,
+Metal, ordinary project/image operations, native local references and a real M77
+color request (MAST, 17 tiles). The archived copy was extracted and its complete
+code signature verified again. It is ad hoc signed, not Developer ID notarized.
+No App Store or TestFlight upload was performed.
+
+[Sandbox build run](https://github.com/KennethRHans/Astrophotography/actions/runs/46716815796)
+and [download artifact](https://github.com/KennethRHans/Astrophotography/actions/runs/46716815796/artifacts/15526092569).
+
+App ZIP SHA-256:
+b0516932268477b51c40e1e509e887a3509440a008f9354bcb278b8338f9ebcd
+
+**This candidate requires Apple Silicon and macOS 26.0 or later.** Native
+inspection found that the installed PySide6 6.12.1 / shiboken6 Python bindings
+have a macOS 26.0 deployment target even though their wheel filenames advertise
+macOS 14. The Qt frameworks themselves require 14.4; the Metal bridge targets
+12.0. Setting MACOSX_DEPLOYMENT_TARGET cannot change the deployment targets of
+prebuilt wheels. Do not lower Info.plist below the actual shipped native code.
+An earlier-macOS candidate needs a compatible Qt binding wheel set or rebuilt
+bindings and the same frozen sandbox validation. Ken's macOS version has been
+requested and is not yet known.
+
+Physical-Mac acceptance with Ken's own captures, cold offline restart, mirror
+failures/NASA fallback, Retina/layout and App Store distribution signing remain
+pending.
