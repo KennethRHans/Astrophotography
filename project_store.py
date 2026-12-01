@@ -107,6 +107,13 @@ def load_project(path):
         if archive.getinfo('project.json').file_size>MAX_MANIFEST_BYTES or archive.getinfo('header.txt').file_size>1024**2:raise ValueError('Project metadata is too large')
         meta=json.loads(archive.read('project.json').decode('utf-8'))
         if not isinstance(meta,dict) or meta.get('format')!='astro-studio-project' or meta.get('version') not in (1,2):raise ValueError('Unsupported project format/version')
+        # Missing transfer always means Legacy, in current state and every undo
+        # entry. Normalize before checking semantic current/history equality.
+        history_value=meta.get('history',{})
+        history_states=history_value.get('states',[]) if isinstance(history_value,dict) else []
+        if not isinstance(history_states,list):history_states=[]
+        for state in [meta.get('state'),*history_states]:
+            if isinstance(state,dict):state.setdefault('opening_stretch',None)
         entry=archive.getinfo('linear.npy')
         if entry.file_size>MAX_IMAGE_BYTES+4096:raise ValueError('Project image is too large')
         with archive.open(entry) as stream:

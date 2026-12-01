@@ -110,3 +110,26 @@ def test_opencl_adaptive_matches_cpu_if_available():
         expected=engine.render(data,**kwargs);actual=engine.render(data,gpu=processor,**kwargs)
         assert not processor.disabled
         np.testing.assert_allclose(actual,expected,atol=3e-5,rtol=3e-5)
+
+
+def test_legacy_multistate_projects_remain_clean_and_undoable(tmp_path):
+    import copy
+    qt,w=app_and_window(tmp_path)
+    data=image();w.loaded(data,fits.Header(),automatic=False);settle(qt,w)
+    w.sliders['Brightness (stops ×100)'].setValue(25);w.commit_history();settle(qt,w)
+    expected=engine.render(w.linear,*w.settings(),model=w.background)
+    manifest=copy.deepcopy(w.project_manifest())
+    for state in [manifest['state'],*manifest['history']['states']]:
+        state.pop('opening_stretch',None)
+    assert len(manifest['history']['states'])>1
+    path=tmp_path/'old-history.astro';save_project(path,data,w.original_header,manifest)
+    restored,header,meta=load_project(path)
+    w._project_io_path=str(path);w._project_opened((restored,header,meta));settle(qt,w)
+    assert not w._dirty and w.opening_stretch is None and w.history.can_undo
+    assert w.edit_state()==w.history.states[w.history.index]
+    np.testing.assert_allclose(engine.render(w.linear,*w.settings(),model=w.background),expected)
+    w.undo_edit();settle(qt,w)
+    assert w.sliders['Brightness (stops ×100)'].value()==0 and w.opening_stretch is None
+    w.redo_edit();settle(qt,w)
+    assert w.sliders['Brightness (stops ×100)'].value()==25
+    w.close();settle(qt,w)

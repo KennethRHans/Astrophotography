@@ -16,3 +16,12 @@ Grayscale service: NASA SkyView / HEASARC (DSS2 Red).
 These are independent survey observations, not predicted output, a color
 calibration, or automatically registered overlays. Review source terms before
 redistributing survey images. Runtime has no CDN or survey-registry dependency.
+
+
+macOS integration uses public WKWebView via PyObjC, a nonpersistent browser data
+store, and bundled native-bridge.js. Direct browser network is blocked with
+WKContentRuleList; survey GET/HEAD/OPTIONS and checked redirects pass through the
+consent-gated reference_transport.py broker. Qt WebEngine is excluded from the
+Mac App Store target. Run scripts/prepare_macos_reference.py before launching.
+The pinned upstream Aladin module is unmodified; only the host HTML is adapted.
+Local photos use the existing native file chooser and remain in memory.

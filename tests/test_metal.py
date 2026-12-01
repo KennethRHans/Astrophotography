@@ -67,3 +67,27 @@ def test_gpu_switch_requests_adjustments_backend(monkeypatch):
     assert window.gpu is not None and window.use_gpu.isChecked()
     window.use_gpu.setChecked(False)
     window.close()
+
+
+@pytest.mark.skipif(sys.platform != 'darwin', reason='Metal requires macOS')
+def test_adaptive_metal_matches_cpu():
+    import ctypes
+    from metal_gpu import MetalProcessor
+    from opening_stretch import opening_statistics
+    from test_opening_stretch import image
+    probe=ctypes.CDLL('/System/Library/Frameworks/Metal.framework/Metal')
+    probe.MTLCreateSystemDefaultDevice.restype=ctypes.c_void_p
+    if not probe.MTLCreateSystemDefaultDevice():
+        pytest.skip('Runner has no Metal device')
+    processor=MetalProcessor()
+    data=image();original=data.copy()
+    model=dict(opening_stretch=opening_statistics(data),background=np.zeros((6,3)))
+    try:
+        for stretch,exposure in [(0,0),(7,.2),(0,-.3)]:
+            kwargs=dict(stretch=stretch,black=0,brightness=exposure,saturation=1.2,
+                midtones=.1,star_denoise=.2,background_neutralization=.3,model=model)
+            expected=engine.render(data,**kwargs);actual=engine.render(data,gpu=processor,**kwargs)
+            assert not processor.disabled,processor.last_error
+            np.testing.assert_allclose(actual,expected,atol=3e-5,rtol=3e-5)
+            np.testing.assert_array_equal(data,original)
+    finally:processor.close()

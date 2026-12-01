@@ -56,3 +56,31 @@ def test_host_html_adaptation_preserves_renderer_and_checks_token():
     assert 'const browserFetch=window.fetch.bind(window)' in html
     assert 'A.HiPS(config.base' in html and "logo:true" in html
     assert '<script id="aladinModule"' in html
+
+
+def test_native_bridge_rejects_subframes_wrong_nonce_and_stale_context():
+    from types import SimpleNamespace
+    from reference_view import ReferencePanel
+    class Panel:
+        closed=False
+        nonce='secret'
+        _epoch=7
+        def __init__(self):self.actions=[];self.responses=[]
+        def is_main_url(self,url):return url=='file:///viewer/reference.html'
+        def on_screen(self):return True
+        def reply(self,identifier,result):self.responses.append(result)
+        guard=SimpleNamespace(permission=lambda value:(_ for _ in ()).throw(AssertionError('Unauthorized permission')))
+    def message(**values):
+        main=values.pop('main',True);url=values.pop('url','file:///viewer/reference.html')
+        data=dict(nonce='secret',epoch=7,id='1',op='permission',enabled=True);data.update(values)
+        return SimpleNamespace(frameInfo=lambda:SimpleNamespace(isMainFrame=lambda:main,
+            request=lambda:SimpleNamespace(URL=lambda:SimpleNamespace(absoluteString=lambda:url))),
+            body=lambda:json.dumps(data))
+    for invalid in [dict(main=False),dict(url='https://example.com/'),dict(nonce='other'),dict(epoch=6)]:
+        panel=Panel();ReferencePanel.receive_message(panel,message(**invalid))
+        assert not panel.actions
+    panel=Panel();panel._network_epochs={'old':(6,'group'),'current':(7,'group')}
+    ReferencePanel.network_reply(panel,'old',dict(ok=True))
+    assert not panel.responses
+    ReferencePanel.network_reply(panel,'current',dict(ok=True))
+    assert panel.responses==[dict(ok=True)]
