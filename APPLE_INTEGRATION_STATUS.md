@@ -128,3 +128,21 @@ requested and is not yet known.
 Physical-Mac acceptance with Ken's own captures, cold offline restart, mirror
 failures/NASA fallback, Retina/layout and App Store distribution signing remain
 pending.
+
+
+## Apple footer correction — December 1, 2026
+
+Removed the tipping control and its Cash App payment destination entirely from
+the Apple branch. The previous Store-specific marker already hid the control
+in Store builds; the sandbox had still exposed it. Both Apple variants now
+omit it. Feedback and planner links remain, and the Windows branch is unchanged.
+Public and embedded policy wording identifies donations as a Windows feature.
+
+Validated runtime commit: 83f57b55fe6c4353e99f70f236a31fe78b17bb07.
+[Successful sandbox build](https://github.com/KennethRHans/Astrophotography/actions/runs/46734149593)
+and [replacement download](https://github.com/KennethRHans/Astrophotography/actions/runs/46734149593/artifacts/15536215204).
+Targeted feedback/distribution tests and the frozen sandbox smoke passed.
+The frozen check asserts that neither the coffee control nor its payment
+destination exists, then exercises the usual app, Metal and reference checks.
+The archived app's extracted code signature was verified. This remains an
+Apple Silicon / macOS 26+ ad hoc development build; no Store upload occurred.
