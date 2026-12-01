@@ -208,6 +208,7 @@ def background_model(linear):
 
 def correct_background(linear, strength=0, model=None):
     image = linear.astype(np.float32).copy()
+    np.nan_to_num(image,copy=False,nan=0.,posinf=0.,neginf=0.)
     if isinstance(model,dict):model=model.get('background')
     if strength == 0:
         return image
@@ -239,7 +240,7 @@ def normalization_statistics(linear,black=.1,gradient=0,gains=(1,1,1),model=None
         image=correct_background(linear,gradient,model['background'])
         return (np.percentile(image,black,axis=(0,1)) if black else 0),1.
     image=correct_background(linear,gradient,model)
-    valid=(linear>0).all(axis=-1)
+    valid=np.isfinite(linear).all(axis=-1)&(linear>0).all(axis=-1)
     if isinstance(model,dict) and model.get('opening_stretch') is not None:
         opening=validate_opening_stretch(model['opening_stretch'])
         floor=opening[0]
@@ -259,7 +260,7 @@ def normalize_image(linear,black=.1,gradient=0,gains=(1,1,1),model=None,statisti
         floor=(np.percentile(image,black,axis=(0,1)) if black else 0) if statistics is None else statistics[0]
         return np.clip((image-floor)*np.asarray(gains,dtype=np.float32),0,1),np.ones(linear.shape[:2],dtype=bool)
     image=correct_background(linear,gradient,model)
-    valid=(linear>0).all(axis=-1)
+    valid=np.isfinite(linear).all(axis=-1)&(linear>0).all(axis=-1)
     if isinstance(model,dict) and model.get('opening_stretch') is not None:
         floor,white=statistics if statistics is not None else normalization_statistics(linear,black,gradient,gains,model)
         return np.clip(np.maximum(image-floor,0)*np.asarray(gains,dtype=np.float32)/white,0,1),valid

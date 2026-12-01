@@ -80,12 +80,6 @@ jobs:
         run: python scripts/build_metal.py
       - name: Prepare pinned local reference resources and matching source
         run: python scripts/prepare_macos_reference.py
-      - name: Run application regression suite with OpenBLAS
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: |
-          set -o pipefail
-          python -m pytest -q tests --timeout=90 --timeout-method=thread 2>&1 | tee work/review-tests.log
       - name: Exercise the source app without creating a distributable
         run: |
           set -o pipefail
@@ -94,6 +88,12 @@ jobs:
         run: |
           set -o pipefail
           python scripts/check_reference_live.py 2>&1 | tee work/review-reference-live.log
+      - name: Run application regression suite with OpenBLAS
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          set -o pipefail
+          python -m pytest -q tests --timeout=90 --timeout-method=thread --durations=12 2>&1 | tee work/review-tests.log
       - name: Remove test runner before dependency analysis
         run: python -m pip uninstall -y pytest pytest-timeout
       - name: Verify frozen dependency collection excludes Tk (analysis only)

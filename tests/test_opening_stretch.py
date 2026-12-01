@@ -150,3 +150,15 @@ def test_missing_legacy_transfer_is_normalized_before_history_comparison(tmp_pat
     malformed['history']['states'].append(dict(copy.deepcopy(manifest['state']),opening_stretch=[False,1,.5]))
     with pytest.raises(ValueError):save_project(tmp_path/'invalid.astro',data,w.original_header,malformed)
     w.close();settle(qt,w)
+
+
+@pytest.mark.parametrize('level',[0.,1.,1e-12])
+def test_adaptive_flat_and_invalid_coverage_stays_finite(level):
+    data=np.full((48,64,3),level,dtype='float32')
+    data[0,0]=np.nan;data[0,1]=np.inf;data[0,2]=0
+    original=data.copy();transfer=opening_statistics(data)
+    model=dict(opening_stretch=transfer,background=np.zeros((6,3))) if transfer is not None else None
+    actual=engine.render(data,stretch=0,black=0,model=model,denoise=.4)
+    assert np.isfinite(actual).all()
+    assert not actual[0,:3].any()
+    np.testing.assert_array_equal(data,original)

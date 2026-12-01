@@ -19,8 +19,8 @@ def test_portable_project_roundtrip_with_history(tmp_path):
     projects.save_project(path,data,header,meta)
     restored,hdr,loaded=projects.load_project(path)
     np.testing.assert_array_equal(restored,data)
-    assert hdr['CRPIX1']==20 and loaded['state']==changed
-    assert loaded['history']['states'][0]==initial
+    assert hdr['CRPIX1']==20 and loaded['state']==dict(changed,opening_stretch=None)
+    assert loaded['history']['states'][0]==dict(initial,opening_stretch=None)
     assert loaded['input_files']==['missing/path/light.fit']
 
 
