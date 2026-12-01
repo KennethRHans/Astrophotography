@@ -47,7 +47,7 @@ jobs:
           python scripts/audit_macos_apis.py work/openblas-unpacked --output work/review-openblas.json --require-clean
       - name: Install selected numerical wheels and lock their exact versions
         run: |
-          python scripts/install_macos_dependencies.py pytest 'pyinstaller>=6.16,<7'
+          python scripts/install_macos_dependencies.py pytest pytest-timeout 'pyinstaller>=6.16,<7'
           python - <<'PY'
           import numpy,scipy
           from pathlib import Path
@@ -64,13 +64,17 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: |
           set -o pipefail
-          python -m pytest -q tests 2>&1 | tee work/review-tests.log
+          python -m pytest -q tests --timeout=90 --timeout-method=thread 2>&1 | tee work/review-tests.log
       - name: Exercise the source app without creating a distributable
         run: |
           set -o pipefail
           python app.py --smoke-test --smoke-result work/review-smoke.json 2>&1 | tee work/review-smoke.log
+      - name: Exercise an explicit public M77 reference with default WebKit graphics
+        run: |
+          set -o pipefail
+          python scripts/check_reference_live.py 2>&1 | tee work/review-reference-live.log
       - name: Remove test runner before dependency analysis
-        run: python -m pip uninstall -y pytest
+        run: python -m pip uninstall -y pytest pytest-timeout
       - name: Verify frozen dependency collection excludes Tk (analysis only)
         run: |
           python - <<'PY'

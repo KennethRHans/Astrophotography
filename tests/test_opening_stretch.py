@@ -133,3 +133,20 @@ def test_legacy_multistate_projects_remain_clean_and_undoable(tmp_path):
     w.redo_edit();settle(qt,w)
     assert w.sliders['Brightness (stops ×100)'].value()==25
     w.close();settle(qt,w)
+
+
+def test_missing_legacy_transfer_is_normalized_before_history_comparison(tmp_path):
+    import copy
+    qt,w=app_and_window(tmp_path);data=image()
+    w.loaded(data,fits.Header(),automatic=False);settle(qt,w)
+    manifest=copy.deepcopy(w.project_manifest())
+    manifest['history']['states'][manifest['history']['index']].pop('opening_stretch',None)
+    path=tmp_path/'mixed-legacy.astro';save_project(path,data,w.original_header,manifest)
+    _,_,restored=load_project(path)
+    assert restored['state']==restored['history']['states'][restored['history']['index']]
+    assert restored['state']['opening_stretch'] is None
+    # Even a malformed transfer in an inactive history entry must fail on save.
+    malformed=copy.deepcopy(manifest)
+    malformed['history']['states'].append(dict(copy.deepcopy(manifest['state']),opening_stretch=[False,1,.5]))
+    with pytest.raises(ValueError):save_project(tmp_path/'invalid.astro',data,w.original_header,malformed)
+    w.close();settle(qt,w)

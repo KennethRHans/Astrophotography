@@ -52,3 +52,36 @@ def test_toolbar_switches_tabbed_panels_in_one_click(tmp_path,monkeypatch):
     window.toggle_labels();qt.processEvents()
     assert not window.labels_panel.visibleRegion().isEmpty()
     window.close()
+
+
+def test_reference_context_is_independent_from_editing_and_project_history(tmp_path,monkeypatch):
+    import app as application
+    import numpy as np
+    from PySide6 import QtCore,QtWidgets as W
+    from test_session_updates import app_and_window,settle,sample
+    class LocalPanel(W.QWidget):
+        contextRequested=QtCore.Signal()
+        def __init__(self,parent=None):super().__init__(parent);self.contexts=[];self.cancels=0
+        def set_context(self,context):self.contexts.append(context)
+        def set_theme(self,*args):pass
+        def cancel(self):self.cancels+=1
+        def shutdown(self):pass
+    monkeypatch.setattr(application,'ReferencePanel',LocalPanel)
+    qt,window=app_and_window(tmp_path);window.show()
+    data=sample();original=data.copy();window.loaded(data,fits.Header({'OBJECT':'M77'}));settle(qt,window)
+    transfer=window.opening_stretch.copy();signature=window.project_signature()
+    window.toggle_reference();qt.processEvents()
+    panel=window.reference_panel;contexts=list(panel.contexts)
+    assert window.project_signature()==signature and window.opening_stretch==transfer
+    window.sliders['Brightness (stops ×100)'].setValue(20);window.commit_history();settle(qt,window)
+    window.opening_mode.setCurrentIndex(1);settle(qt,window)
+    window.undo_edit();settle(qt,window)
+    window.select_crop(5,0,window.linear.shape[1],window.linear.shape[0])
+    window.apply_crop.click();settle(qt,window)
+    window.set_theme('Light');qt.processEvents()
+    assert panel.contexts==contexts
+    assert window.opening_stretch==transfer
+    np.testing.assert_array_equal(window.original_linear,original)
+    window.new_project();qt.processEvents()
+    assert panel.contexts[-1]['ra'] is None and window.opening_stretch is None
+    window.close();settle(qt,window)

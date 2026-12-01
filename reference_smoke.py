@@ -40,6 +40,18 @@ def smoke_reference(window,app):
     })()""")
     assert result,'Saved reference did not load offline'
     assert not panel.guard.enabled
+    # Native picker path, in-memory decode, and local rendering without upload.
+    import tempfile
+    from pathlib import Path
+    from unittest.mock import patch
+    from PIL import Image
+    with tempfile.TemporaryDirectory() as folder:
+        photo=Path(folder)/'local-offline-reference.png'
+        Image.new('RGB',(48,48),(20,80,140)).save(photo)
+        with patch('macos_access.select_files',return_value=[str(photo)]):
+            panel.open_local()
+        wait_for(app,lambda:javascript(panel,app,"$('referenceCaption').textContent.includes('local-offline-reference.png')"))
+    assert not panel.guard.enabled
     panel.set_theme(dict(bg='#fff',fg='#000',panel='#eee',button='#ddd',border='#888',muted='#444',link='#00f',base='#fff',light=True))
     generation=javascript(panel,app,'refGeneration')
     javascript(panel,app,"(()=>{colorCancel=()=>{window.cancelledSyntheticRequest=true};return true})()")
