@@ -21,7 +21,14 @@ if sys.platform=='darwin':
             panel=self.owner()
             if panel is not None:panel.receive_message(message)
 
-    class EASReferenceNavigation(NSObject,protocols=[objc.protocolNamed('WKNavigationDelegate')]):
+    # Formal runtime protocol encodings omit block argument metadata. Keep the
+    # complete public decision-handler signature when bridging this callback.
+    objc.registerMetaDataForSelector(b'EASReferenceNavigation',
+        b'webView:decidePolicyForNavigationAction:decisionHandler:',
+        {'retval':{'type':b'v'},'arguments':{
+            4:{'type':b'@?','callable':{'retval':{'type':b'v'},
+                'arguments':{0:{'type':b'^v'},1:{'type':objc._C_NSInteger}}}}}})
+    class EASReferenceNavigation(NSObject):
         def webView_decidePolicyForNavigationAction_decisionHandler_(self,web,action,decision):
             panel=self.owner()
             if panel is None or panel.closed:decision(0);return
@@ -74,6 +81,8 @@ class ReferencePanel(W.QWidget):
         script=WebKit.WKUserScript.alloc().initWithSource_injectionTime_forMainFrameOnly_(bridge,0,True)
         controller.addUserScript_(script)
         self.web=WebKit.WKWebView.alloc().initWithFrame_configuration_(((0,0),(440,650)),configuration)
+        signature=EASReferenceNavigation.webView_decidePolicyForNavigationAction_decisionHandler_.__metadata__()
+        if 'callable' not in signature['arguments'][4]:raise RuntimeError('WebKit navigation callback signature is unavailable')
         self.navigation=EASReferenceNavigation.alloc().init();self.navigation.owner=weakref.ref(self)
         self.web.setNavigationDelegate_(self.navigation)
         self.foreign=QtGui.QWindow.fromWinId(objc.pyobjc_id(self.web))

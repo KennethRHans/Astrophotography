@@ -84,3 +84,13 @@ def test_native_bridge_rejects_subframes_wrong_nonce_and_stale_context():
     assert not panel.responses
     ReferencePanel.network_reply(panel,'current',dict(ok=True))
     assert panel.responses==[dict(ok=True)]
+
+
+@pytest.mark.skipif(__import__('sys').platform!='darwin',reason='macOS callback metadata')
+def test_navigation_callback_has_callable_block_metadata():
+    from reference_view import EASReferenceNavigation
+    import objc
+    metadata=EASReferenceNavigation.webView_decidePolicyForNavigationAction_decisionHandler_.__metadata__()
+    block=metadata['arguments'][4]['callable']
+    assert block['retval']['type']==b'v'
+    assert block['arguments'][1]['type']==objc._C_NSInteger
