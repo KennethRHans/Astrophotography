@@ -34,6 +34,13 @@ def main():
         '--exclude-module', 'Tkinter', '--exclude-module', 'PIL.ImageTk',
         'app.py',
     ], check=True)
+    # Gate future release bundles against the exact names cited in App Review.
+    from audit_macos_apis import audit
+    import json
+    report=audit(root/'dist/EasyAstroStudio.app')
+    (root/'work/macos-api-audit.json').write_text(json.dumps(report,indent=2)+'\n')
+    if not report['mach_o_count'] or report['flagged_symbol_references']:
+        raise SystemExit('App Review API audit failed; see work/macos-api-audit.json')
     # PyInstaller's default version is 0.0.0; keep the bundle in sync.
     import plistlib
     plist = root / 'dist/EasyAstroStudio.app/Contents/Info.plist'

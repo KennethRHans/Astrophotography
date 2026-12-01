@@ -20,16 +20,18 @@ MAGIC = {bytes.fromhex(s) for s in (
 def matches(text):
     result=[]
     for line in text.splitlines():
-        for symbol in FLAGGED.intersection(line.split()):
+        symbols={token.partition("$")[0] for token in line.split()}
+        for symbol in sorted(FLAGGED.intersection(symbols)):
             result.append(dict(symbol=symbol,undefined="(undefined)" in line,line=line.strip()))
     return result
 
 
-def audit(root):
+def audit_paths(pairs,label):
     files=[]
     count=0
-    for path in sorted(root.rglob("*")):
-        if path.is_symlink() or not path.is_file():continue
+    for display,path in pairs:
+        path=path.resolve()
+        if not path.is_file():continue
         with path.open("rb") as stream:
             if stream.read(4) not in MAGIC:continue
         count+=1
@@ -37,22 +39,36 @@ def audit(root):
         linked=subprocess.check_output(["otool","-L",str(path)],text=True)
         found=matches(symbols)
         if found or "openblas" in path.name.lower() or "tk8" in path.name.lower():
-            files.append(dict(path=str(path.relative_to(root)),matches=found,libraries=linked.splitlines()[1:]))
-    return dict(root=str(root),mach_o_count=count,flagged_symbol_references=sum(len(f["matches"]) for f in files),files=files)
+            files.append(dict(path=str(display),matches=found,libraries=linked.splitlines()[1:]))
+    return dict(root=str(label),mach_o_count=count,flagged_symbol_references=sum(len(f["matches"]) for f in files),files=files)
+
+
+def audit(root):
+    return audit_paths(((str(p.relative_to(root)),p) for p in sorted(root.rglob("*")) if not p.is_symlink()),root)
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("root",type=Path)
+    parser.add_argument("root",type=Path,nargs="?")
+    parser.add_argument("--manifest",type=Path)
+    parser.add_argument("--require-clean",action="store_true")
     parser.add_argument("--output",type=Path,required=True)
     args=parser.parse_args()
-    result=audit(args.root)
+    if args.manifest:
+        entries=json.loads(args.manifest.read_text())
+        result=audit_paths(((e["destination"],Path(e["source"])) for e in entries),args.manifest)
+    elif args.root:
+        result=audit(args.root)
+    else:parser.error("Provide a root or --manifest")
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(result,indent=2)+"\n")
     print(json.dumps({k:v for k,v in result.items() if k!="files"},indent=2))
     for item in result["files"]:
         if item["matches"]:
             print(item["path"],len(item["matches"]),"flagged symbol(s)")
+    if not result["mach_o_count"]:raise SystemExit("No native files audited")
+    if args.require_clean and result["flagged_symbol_references"]:
+        raise SystemExit("App Review symbol check failed; see report")
 
 
 if __name__=="__main__":main()

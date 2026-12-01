@@ -33,7 +33,7 @@ jobs:
           python scripts/audit_macos_apis.py work/rejected-app/EasyAstroStudio.app --output work/review-original.json
       - name: Select official OpenBLAS wheels compatible with macOS 12
         run: |
-          python -m pip download --only-binary=:all: --no-deps --platform macosx_12_0_arm64 --implementation cp --python-version 3.12 --abi cp312 --dest work/openblas-wheels 'numpy>=2.2,<3' 'scipy>=1.14,<2'
+          python -m pip download --only-binary=:all: --no-deps --platform macosx_12_0_arm64 --implementation cp --python-version 3.12 --abi cp312 --dest work/openblas-wheels 'numpy==2.5.5' 'scipy==1.18.1'
           python - <<'PY'
           from pathlib import Path
           from zipfile import ZipFile
@@ -44,19 +44,17 @@ jobs:
               with ZipFile(wheel) as archive:
                   archive.extractall('work/openblas-unpacked')
           PY
-          python scripts/audit_macos_apis.py work/openblas-unpacked --output work/review-openblas.json
+          python scripts/audit_macos_apis.py work/openblas-unpacked --output work/review-openblas.json --require-clean
       - name: Install selected numerical wheels and lock their exact versions
         run: |
-          python -m pip install --no-deps work/openblas-wheels/*.whl
+          python scripts/install_macos_dependencies.py pytest 'pyinstaller>=6.16,<7'
           python - <<'PY'
           import numpy,scipy
           from pathlib import Path
           Path('work/mac-numerics.txt').write_text('numpy=='+numpy.__version__+'\nscipy=='+scipy.__version__+'\n')
-          print(Path('work/mac-numerics.txt').read_text())
           numpy.show_config()
           scipy.show_config()
           PY
-          python -m pip install -r requirements.txt -c work/mac-numerics.txt pytest 'pyinstaller>=6.16,<7'
       - name: Compile and test the Metal bridge
         run: python scripts/build_metal.py
       - name: Run application regression suite with OpenBLAS
@@ -81,13 +79,14 @@ jobs:
           a=Analysis([str(Path('app.py').resolve())],pathex=[str(Path('.').resolve())],binaries=[],datas=[],
               hiddenimports=['sep',*collect_submodules('skimage.transform')],
               excludes=['tkinter','_tkinter','Tkinter','PIL.ImageTk','pyopencl','pytest'])
-          entries=[str(item[0]) for item in a.binaries]
-          forbidden=[p for p in entries if any(x in p.lower() for x in ('libtk8','libtcl8','_tkinter','tk.framework','tcl.framework'))]
+          entries=[dict(destination=str(item[0]),source=str(item[1])) for item in a.binaries]
+          forbidden=[p for p in (e['destination'] for e in entries) if any(x in p.lower() for x in ('libtk8','libtcl8','_tkinter','tk.framework','tcl.framework'))]
           assert not forbidden,forbidden
           Path('work/review-collected-binaries.json').write_text(__import__('json').dumps(entries,indent=2))
           """.replace('\n          ','\n').lstrip())
           PY
           python -m PyInstaller --noconfirm work/review-analysis.spec
+          python scripts/audit_macos_apis.py --manifest work/review-collected-binaries.json --output work/review-collected-symbols.json --require-clean
       - name: Publish diagnostic reports only
         if: always()
         uses: actions/upload-artifact@v4

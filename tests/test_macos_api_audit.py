@@ -15,3 +15,8 @@ def test_exact_symbols_distinguish_bindings_from_local_exports():
     found=audit.matches(lines)
     assert [r["symbol"] for r in found]==["_dgemm","_dcabs1_","_NSWindowDidOrderOnScreenNotification"]
     assert [r["undefined"] for r in found]==[True,False,True]
+
+
+def test_apple_versioned_symbols_are_checked_without_confusing_vendor_names():
+    rows=audit.matches("(undefined) external _dgemm$NEWLAPACK (from Accelerate)\n(undefined) external _scipy_dgemm_\n")
+    assert len(rows)==1 and rows[0]["symbol"]=="_dgemm" and rows[0]["undefined"]
