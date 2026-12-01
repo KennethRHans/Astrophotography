@@ -1,0 +1,100 @@
+name: App Store dependency audit (no package)
+on:
+  push:
+    branches: [codex/macos-app-review-fixes]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch the original tested sandbox app for read-only diagnosis
+        uses: actions/download-artifact@v4
+        with:
+          name: EasyAstroStudio-macOS-1.60-sandbox
+          run-id: 42947156461
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: work/rejected-download
+      - name: Inspect symbols and bindings in the submitted dependency set
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess
+          archive=next(Path('work/rejected-download').rglob('EasyAstroStudio-macOS-1.60-sandbox.zip'))
+          subprocess.run(['ditto','-x','-k',str(archive),'work/rejected-app'],check=True)
+          PY
+          python scripts/audit_macos_apis.py work/rejected-app/EasyAstroStudio.app --output work/review-original.json
+      - name: Select official OpenBLAS wheels compatible with macOS 12
+        run: |
+          python -m pip download --only-binary=:all: --no-deps --platform macosx_12_0_arm64 --implementation cp --python-version 3.12 --abi cp312 --dest work/openblas-wheels 'numpy>=2.2,<3' 'scipy>=1.14,<2'
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          wheels=list(Path('work/openblas-wheels').glob('*.whl'))
+          assert len(wheels)==2
+          for wheel in wheels:
+              print('Selected:',wheel.name)
+              with ZipFile(wheel) as archive:
+                  archive.extractall('work/openblas-unpacked')
+          PY
+          python scripts/audit_macos_apis.py work/openblas-unpacked --output work/review-openblas.json
+      - name: Install selected numerical wheels and lock their exact versions
+        run: |
+          python -m pip install --no-deps work/openblas-wheels/*.whl
+          python - <<'PY'
+          import numpy,scipy
+          from pathlib import Path
+          Path('work/mac-numerics.txt').write_text('numpy=='+numpy.__version__+'\nscipy=='+scipy.__version__+'\n')
+          print(Path('work/mac-numerics.txt').read_text())
+          numpy.show_config()
+          scipy.show_config()
+          PY
+          python -m pip install -r requirements.txt -c work/mac-numerics.txt pytest 'pyinstaller>=6.16,<7'
+      - name: Compile and test the Metal bridge
+        run: python scripts/build_metal.py
+      - name: Run application regression suite with OpenBLAS
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          set -o pipefail
+          python -m pytest -q 2>&1 | tee work/review-tests.log
+      - name: Exercise the source app without creating a distributable
+        run: |
+          set -o pipefail
+          python app.py --smoke-test --smoke-result work/review-smoke.json 2>&1 | tee work/review-smoke.log
+      - name: Remove test runner before dependency analysis
+        run: python -m pip uninstall -y pytest
+      - name: Verify frozen dependency collection excludes Tk (analysis only)
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          Path('work/review-analysis.spec').write_text("""
+          from pathlib import Path
+          from PyInstaller.utils.hooks import collect_submodules
+          a=Analysis(['app.py'],pathex=['.'],binaries=[],datas=[],
+              hiddenimports=['sep',*collect_submodules('skimage.transform')],
+              excludes=['tkinter','_tkinter','Tkinter','PIL.ImageTk','pyopencl','pytest'])
+          entries=[str(item[0]) for item in a.binaries]
+          forbidden=[p for p in entries if any(x in p.lower() for x in ('libtk8','libtcl8','_tkinter','tk.framework','tcl.framework'))]
+          assert not forbidden,forbidden
+          Path('work/review-collected-binaries.json').write_text(__import__('json').dumps(entries,indent=2))
+          """.replace('\n          ','\n').lstrip())
+          PY
+          python -m PyInstaller --noconfirm work/review-analysis.spec
+      - name: Publish diagnostic reports only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macOS-AppReview-diagnostics
+          path: |
+            work/review-*.json
+            work/review-*.log
+            work/mac-numerics.txt
+          if-no-files-found: error

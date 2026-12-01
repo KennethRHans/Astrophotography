@@ -30,6 +30,8 @@ def main():
         '--add-binary', str(metal_library)+':.',
         '--collect-submodules', 'skimage.transform', '--collect-data', 'certifi',
         '--exclude-module', 'pyopencl', '--exclude-module', 'pytest',
+        '--exclude-module', 'tkinter', '--exclude-module', '_tkinter',
+        '--exclude-module', 'Tkinter', '--exclude-module', 'PIL.ImageTk',
         'app.py',
     ], check=True)
     # PyInstaller's default version is 0.0.0; keep the bundle in sync.

@@ -1,6 +1,7 @@
 name: macOS preview
 on:
   push:
+    branches-ignore: [codex/macos-app-review-fixes]
   workflow_dispatch:
 permissions:
   contents: read

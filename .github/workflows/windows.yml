@@ -1,6 +1,7 @@
 name: Windows package
 on:
   push:
+    branches-ignore: [codex/macos-app-review-fixes]
   workflow_dispatch:
     inputs:
       package_name:
