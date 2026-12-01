@@ -62,3 +62,25 @@ def smoke_reference(window,app):
     import numpy as np
     assert window.project_signature()==signature,'Reference changed the editing/project state'
     assert np.array_equal(window.original_linear,source),'Reference changed processing pixels'
+    if '--reference-live-test' in __import__('sys').argv:
+        smoke_reference_online(window,app)
+        assert window.project_signature()==signature
+        assert np.array_equal(window.original_linear,source)
+
+
+def smoke_reference_online(window,app):
+    """Explicit public-field integration check; no user's capture is sent."""
+    window.toggle_reference();panel=window.reference_panel
+    wait_for(app,lambda:panel.ready)
+    panel.set_context(dict(name='M77 (public sandbox test)',ra=40.6696,dec=-.0133,fov=.5,
+        hint='Explicit public field used to verify the sandbox download'))
+    webgl=javascript(panel,app,"Boolean(document.createElement('canvas').getContext('webgl2'))")
+    assert webgl,'Default WebKit WebGL2 unavailable on this test runner'
+    javascript(panel,app,"(()=>{$('grayFallback').checked=false;$('saveReference').checked=false;$('consent').checked=true;$('consent').onchange();return true})()")
+    wait_for(app,lambda:javascript(panel,app,"!$('loadReference').disabled"))
+    javascript(panel,app,"(()=>{delete window.lastColorRender;$('loadReference').click();return true})()")
+    wait_for(app,lambda:javascript(panel,app,"Boolean(window.lastColorRender)||$('referenceStatus').textContent.startsWith('Color reference unavailable')"),140)
+    result=javascript(panel,app,"({result:window.lastColorRender||null,status:$('referenceStatus').textContent,diagnostics:window.colorDiagnostics})")
+    print('FROZEN_REFERENCE_RESULT '+json.dumps(result),flush=True)
+    assert result['result'] and result['result']['variance']>1,'Frozen sandbox color reference failed'
+    panel.cancel();window.reference_dock.hide()
