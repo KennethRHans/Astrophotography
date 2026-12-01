@@ -19,6 +19,7 @@ jobs:
     env:
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '1'
+      MACOSX_DEPLOYMENT_TARGET: '14.0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -60,6 +61,68 @@ jobs:
           executable=app/'Contents/MacOS/EasyAstroStudio'
           architectures=subprocess.check_output(['lipo','-archs',str(executable)],text=True).strip()
           assert 'arm64' in architectures
+          import re
+          from scripts.package_app_store import macho_paths
+          targets=[]
+          for binary in macho_paths(app):
+              commands=subprocess.check_output(['otool','-l',str(binary)],text=True)
+              versions=re.findall(r'^\\s*minos\\s+([0-9]+(?:\\.[0-9]+){0,2})\\s*
+          forbidden=[str(p) for p in app.rglob('*') if p.name.lower().startswith(('libtk8','libtcl8','_tkinter','qtwebengineprocess')) or p.name in ('QtWebEngineCore.framework','QtWebEngineWidgets.framework')]
+          assert not forbidden,forbidden
+          denied=Path('work/unselected-private-file.txt').resolve()
+          denied.write_text('The sandbox must deny access to this unselected file.')
+          subprocess.run([str(executable),'--smoke-test','--sandbox-probe',str(denied),'--reference-live-test'],
+              check=True,timeout=300)
+          result=dict(ok=True,version=APPLE_VERSION,variant='review-fixes-sandbox',
+              commit=__import__('os').environ['GITHUB_SHA'],architectures=architectures,
+              minimum_macos=info['LSMinimumSystemVersion'],signature='ad hoc development',
+              sandbox=True,unselected_file_denied=True,local_reference=True,live_m77=True)
+          Path('work/sandbox-validation.json').write_text(json.dumps(result,indent=2)+'\n')
+          print(json.dumps(result),flush=True)
+          PY
+      - name: Archive the tested app and verify the archive signature
+        run: |
+          python - <<'PY'
+          import hashlib,json,os,shutil,subprocess
+          from pathlib import Path
+          from app_version import APPLE_VERSION
+          folder=Path('work/sandbox-download');folder.mkdir(parents=True,exist_ok=True)
+          archive=folder/('EasyAstroStudio-macOS-'+APPLE_VERSION+'-review-fixes-sandbox.zip')
+          app=Path('dist/EasyAstroStudio.app')
+          subprocess.run(['xattr','-cr',str(app)],check=True)
+          subprocess.run(['codesign','--verify','--deep','--strict','dist/EasyAstroStudio.app'],check=True)
+          subprocess.run(['ditto','-c','-k','--sequesterRsrc','--keepParent','dist/EasyAstroStudio.app',str(archive)],check=True)
+          restore=Path('work/archive-check');restore.mkdir(parents=True,exist_ok=True)
+          subprocess.run(['ditto','-x','-k',str(archive),str(restore)],check=True)
+          subprocess.run(['codesign','--verify','--deep','--strict',str(restore/'EasyAstroStudio.app')],check=True)
+          digest=hashlib.sha256(archive.read_bytes()).hexdigest()
+          (folder/'SHA256SUMS.txt').write_text(digest+'  '+archive.name+'\n')
+          shutil.copy('work/sandbox-validation.json',folder/'sandbox-validation.json')
+          shutil.copy('SANDBOX_DOWNLOAD_README.md',folder/'READ-ME-FIRST.md')
+          print('Archive verified:',archive,'SHA-256:',digest)
+          PY
+      - name: Upload build and test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: EasyAstroStudio-sandbox-download-diagnostics
+          path: |
+            work/sandbox-*.log
+            work/sandbox-validation.json
+            work/sandbox-deployment-targets.json
+            work/macos-api-audit.json
+          if-no-files-found: ignore
+      - name: Upload sandbox download
+        uses: actions/upload-artifact@v4
+        with:
+          name: EasyAstroStudio-macOS-${{ env.APP_VERSION }}-review-fixes-sandbox
+          path: work/sandbox-download/*
+          if-no-files-found: error
+,commands,re.M)
+              if versions and max(tuple(map(int,v.split('.'))) for v in versions)>(14,0):
+                  targets.append(dict(path=str(binary.relative_to(app)),versions=versions))
+          Path('work/sandbox-deployment-targets.json').write_text(json.dumps(targets,indent=2))
+          print('HIGH_DEPLOYMENT_TARGETS '+json.dumps(targets),flush=True)
           forbidden=[str(p) for p in app.rglob('*') if p.name.lower().startswith(('libtk8','libtcl8','_tkinter','qtwebengineprocess')) or p.name in ('QtWebEngineCore.framework','QtWebEngineWidgets.framework')]
           assert not forbidden,forbidden
           denied=Path('work/unselected-private-file.txt').resolve()
