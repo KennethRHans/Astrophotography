@@ -64,7 +64,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: |
           set -o pipefail
-          python -m pytest -q 2>&1 | tee work/review-tests.log
+          python -m pytest -q tests 2>&1 | tee work/review-tests.log
       - name: Exercise the source app without creating a distributable
         run: |
           set -o pipefail
