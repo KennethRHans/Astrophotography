@@ -78,7 +78,7 @@ jobs:
           Path('work/review-analysis.spec').write_text("""
           from pathlib import Path
           from PyInstaller.utils.hooks import collect_submodules
-          a=Analysis(['app.py'],pathex=['.'],binaries=[],datas=[],
+          a=Analysis([str(Path('app.py').resolve())],pathex=[str(Path('.').resolve())],binaries=[],datas=[],
               hiddenimports=['sep',*collect_submodules('skimage.transform')],
               excludes=['tkinter','_tkinter','Tkinter','PIL.ImageTk','pyopencl','pytest'])
           entries=[str(item[0]) for item in a.binaries]
