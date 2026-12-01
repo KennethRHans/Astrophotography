@@ -1,0 +1,102 @@
+name: App Store upload kit
+on:
+  push:
+    branches: [codex/macos-app-review-fixes]
+    paths:
+      - '.github/workflows/macos-app-store-upload-kit.yml'
+      - 'scripts/prepare_app_store_upload.py'
+      - 'release-manifest.json'
+      - 'Prepare-App-Store.command'
+      - 'APP_STORE_UPLOAD.md'
+      - 'APP_REVIEW_NOTES.md'
+      - 'tests/test_upload_kit.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: app-store-upload-kit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test signing-kit safeguards
+        run: |
+          python -m pip install pytest
+          python -m pytest -q tests/test_upload_kit.py tests/test_macos_api_audit.py
+          python -m py_compile scripts/prepare_app_store_upload.py scripts/package_app_store.py scripts/audit_macos_apis.py
+          bash -n Prepare-App-Store.command
+      - name: Fetch the exact accepted sandbox download
+        uses: actions/download-artifact@v4
+        with:
+          name: EasyAstroStudio-macOS-1.60-review-fixes-sandbox
+          run-id: 46734149593
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: work/tested-download
+      - name: Verify the accepted app and assemble a complete local signing kit
+        run: |
+          python - <<'PY'
+          import hashlib,json,os,shutil
+          from pathlib import Path
+          from zipfile import ZipFile,ZIP_DEFLATED
+          from app_version import APPLE_VERSION
+          manifest=json.loads(Path('release-manifest.json').read_text())
+          assert manifest['version']==APPLE_VERSION=='1.60'
+          assert manifest['default_build']=='5'
+          archive=Path('work/tested-download')/manifest['app_archive']
+          digest=hashlib.sha256(archive.read_bytes()).hexdigest()
+          assert digest==manifest['app_archive_sha256']
+          validation=json.loads(Path('work/tested-download/sandbox-validation.json').read_text())
+          assert validation['ok'] and validation['sandbox'] and validation['live_m77']
+          assert validation['commit']==manifest['tested_runtime_commit']
+          assert validation['minimum_macos']==manifest['minimum_macos']
+          assert validation['architectures']==manifest['architecture']
+          policy=Path('assets/privacy_policy.md').read_bytes()
+          assert Path('PRIVACY.md').read_bytes()==policy
+          with ZipFile(archive) as appzip:
+              names=[n for n in appzip.namelist() if n.startswith('EasyAstroStudio.app/') and n.endswith('/assets/privacy_policy.md')]
+              assert len(names)==1,names
+              assert appzip.read(names[0])==policy,'Public and tested embedded policies differ'
+          kit=Path('work/EasyAstroStudio-AppStore-upload-kit-1.60-build5')
+          kit.mkdir(parents=True)
+          files=['app_version.py','scripts/package_app_store.py','scripts/audit_macos_apis.py',
+              'scripts/prepare_app_store_upload.py','Prepare-App-Store.command','release-manifest.json',
+              'APP_STORE_UPLOAD.md','APP_REVIEW_NOTES.md']
+          for name in files:
+              target=kit/name;target.parent.mkdir(parents=True,exist_ok=True)
+              shutil.copy2(name,target)
+          shutil.copy2(archive,kit/archive.name)
+          shutil.copy2('APP_STORE_UPLOAD.md',kit/'READ-ME-FIRST.md')
+          shutil.copy2('work/tested-download/sandbox-validation.json',kit/'accepted-sandbox-validation.json')
+          os.chmod(kit/'Prepare-App-Store.command',0o755)
+          deliver=Path('work/upload-kit-download');deliver.mkdir()
+          output=deliver/(kit.name+'.zip')
+          with ZipFile(output,'w',ZIP_DEFLATED,compresslevel=6) as packed:
+              for path in sorted(kit.rglob('*')):
+                  if path.is_file():packed.write(path,path.relative_to(kit.parent))
+          with ZipFile(output) as packed:
+              assert packed.testzip() is None
+              command=packed.getinfo(kit.name+'/Prepare-App-Store.command')
+              assert (command.external_attr>>16)&0o111
+              assert hashlib.sha256(packed.read(kit.name+'/'+archive.name)).hexdigest()==digest
+          checksum=hashlib.sha256(output.read_bytes()).hexdigest()
+          (deliver/'SHA256SUMS.txt').write_text(checksum+'  '+output.name+'\n')
+          report=dict(version=APPLE_VERSION,build='5',tested_runtime_commit=manifest['tested_runtime_commit'],
+              tested_app_archive_sha256=digest,kit_sha256=checksum,
+              app_rebuilt=False,distribution_signed=False,uploaded=False,
+              status='Complete signing kit; owner signs locally with existing Mac Keychain credentials')
+          (deliver/'upload-kit-validation.json').write_text(json.dumps(report,indent=2)+'\n')
+          print(json.dumps(report,indent=2))
+          PY
+      - name: Upload the complete App Store preparation kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: EasyAstroStudio-AppStore-upload-kit-1.60-build5
+          path: work/upload-kit-download/*
+          if-no-files-found: error

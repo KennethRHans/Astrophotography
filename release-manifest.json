@@ -1,0 +1,15 @@
+{
+  "version": "1.60",
+  "default_build": "5",
+  "bundle_id": "com.astrivanta.easyastrostudio",
+  "team_id": "XHRHMQ4A9G",
+  "apple_id": "6832157430",
+  "minimum_macos": "26.0",
+  "architecture": "arm64",
+  "tested_runtime_commit": "83f57b55fe6c4353e99f70f236a31fe78b17bb07",
+  "tested_download_run": 46734149593,
+  "tested_download_artifact": 15536215204,
+  "app_archive": "EasyAstroStudio-macOS-1.60-review-fixes-sandbox.zip",
+  "app_archive_sha256": "bba472559c034f1ca581cdec31044b1a75072d2e032a194ecfc4694c8ddee3f3",
+  "privacy_url": "https://github.com/KennethRHans/Astrophotography/blob/codex/macos-app-review-fixes/PRIVACY.md"
+}
